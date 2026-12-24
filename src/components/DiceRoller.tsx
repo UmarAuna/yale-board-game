@@ -1,0 +1,132 @@
+import { Dices, Timer } from 'lucide-react';
+import type { PlayerState } from '../game/types';
+
+interface DiceRollerProps {
+  value: number;
+  isRolling: boolean;
+  disabled: boolean;
+  currentPlayer: PlayerState;
+  requireSixToStart: boolean;
+  waitingForRemote?: boolean;
+  turnSecondsLeft?: number | null;
+  onRoll: () => void;
+}
+
+// 3x3 grid indices (0..8) for each die face
+const PIP_MAP: Record<number, number[]> = {
+  1: [4],
+  2: [2, 6],
+  3: [2, 4, 6],
+  4: [0, 2, 6, 8],
+  5: [0, 2, 4, 6, 8],
+  6: [0, 2, 3, 5, 6, 8],
+};
+
+export function DiceRoller({
+  value,
+  isRolling,
+  disabled,
+  currentPlayer,
+  requireSixToStart,
+  waitingForRemote = false,
+  turnSecondsLeft = null,
+  onRoll,
+}: DiceRollerProps) {
+  const pips = PIP_MAP[value] ?? PIP_MAP[1];
+
+  let hint = 'Press Roll or Spacebar';
+  if (currentPlayer.isBot) {
+    hint = `${currentPlayer.name} (Bot) is thinking...`;
+  } else if (waitingForRemote) {
+    hint = `Waiting for ${currentPlayer.name} to roll...`;
+  } else if (currentPlayer.skipNextTurn) {
+    hint = 'Missing this turn...';
+  } else if (currentPlayer.position === 0 && requireSixToStart) {
+    hint = 'Roll a 6 to zoom onto Tile 1!';
+  } else if (currentPlayer.trappedAtRoadblock) {
+    hint = 'Blocked at Tile 3 — roll a 3 to break through!';
+  }
+
+  return (
+    <div className="panel-card">
+      <div className="panel-title">
+        <span>
+          {currentPlayer.avatar} {currentPlayer.name}&apos;s Turn
+        </span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          {turnSecondsLeft !== null && (
+            <span
+              className="badge"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 4,
+                background: turnSecondsLeft <= 8 ? '#fee2e2' : '#fef9c3',
+                color: turnSecondsLeft <= 8 ? '#b91c1c' : '#451a03',
+                fontSize: '0.76rem',
+              }}
+              title="Auto-rolls when timer reaches 0"
+            >
+              <Timer size={12} /> {turnSecondsLeft}s
+            </span>
+          )}
+          <span
+            style={{
+              display: 'inline-block',
+              width: 14,
+              height: 14,
+              borderRadius: '50%',
+              background: currentPlayer.color,
+              border: '2px solid #231810',
+            }}
+          />
+        </div>
+      </div>
+
+      <div className="dice-area">
+        <div
+          className={`dice-cube ${isRolling ? 'rolling' : ''}`}
+          aria-label={`Die showing ${value}`}
+        >
+          {Array.from({ length: 9 }).map((_, idx) =>
+            pips.includes(idx) ? (
+              <span
+                key={idx}
+                className={`pip ${value === 1 || value === 6 ? 'red' : ''}`}
+              />
+            ) : (
+              <span key={idx} />
+            )
+          )}
+        </div>
+
+        <button
+          type="button"
+          className="btn btn-primary roll-button"
+          disabled={disabled || currentPlayer.isBot}
+          onClick={onRoll}
+        >
+          <Dices size={22} />
+          {isRolling
+            ? 'Rolling...'
+            : currentPlayer.isBot
+              ? 'Bot Turn'
+              : waitingForRemote
+                ? 'Wait...'
+                : 'Roll Die'}
+        </button>
+      </div>
+
+      <p
+        style={{
+          margin: '10px 0 0 0',
+          fontSize: '0.85rem',
+          fontWeight: 700,
+          color: '#6b5344',
+        }}
+      >
+        {hint}
+      </p>
+    </div>
+  );
+}
