@@ -4,6 +4,7 @@ import { Pool } from 'pg';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 import { attachDatabasePool } from '@neon/functions';
 import { createRoomsRouter } from './rooms';
+import { createSwaggerRouter } from './swagger';
 
 const databaseUrl = process.env.DATABASE_URL;
 const authBaseUrl = process.env.NEON_AUTH_BASE_URL;
@@ -238,6 +239,8 @@ app.use(
     allowHeaders: ['Content-Type', 'Authorization', 'X-Member-Token'],
   })
 );
+
+app.route('/', createSwaggerRouter());
 
 app.route(
   '/rooms',
