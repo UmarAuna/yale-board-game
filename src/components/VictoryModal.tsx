@@ -3,6 +3,7 @@ import {
   Check,
   CheckCircle2,
   CloudOff,
+  Loader2,
   LogIn,
   LogOut,
   RotateCcw,
@@ -27,6 +28,159 @@ interface VictoryModalProps {
   onClose: () => void;
 }
 
+function drawRoundedRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
+async function generateVictoryCardPng(winner: PlayerState): Promise<Blob | null> {
+  const width = 1080;
+  const height = 760;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+
+  // Warm dark radial backdrop
+  const bg = ctx.createRadialGradient(width / 2, 120, 40, width / 2, height / 2, 760);
+  bg.addColorStop(0, '#463020');
+  bg.addColorStop(1, '#1b130d');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, width, height);
+
+  // Decorative confetti dots in the background
+  const dots = ['#FACC15', '#EF4444', '#22C55E', '#38BDF8', '#FB923C'];
+  for (let i = 0; i < 36; i++) {
+    ctx.fillStyle = dots[i % dots.length];
+    ctx.globalAlpha = 0.25;
+    const dx = ((i * 197) % (width - 80)) + 40;
+    const dy = ((i * 131) % (height - 80)) + 40;
+    ctx.beginPath();
+    ctx.arc(dx, dy, 6 + (i % 6), 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  // Outer card drop shadow + main cream card
+  const cx = 76;
+  const cy = 62;
+  const cw = width - 152;
+  const ch = height - 124;
+
+  ctx.fillStyle = '#231810';
+  drawRoundedRect(ctx, cx, cy + 14, cw, ch, 40);
+  ctx.fill();
+
+  ctx.fillStyle = '#FFF8EB';
+  ctx.strokeStyle = '#231810';
+  ctx.lineWidth = 8;
+  drawRoundedRect(ctx, cx, cy, cw, ch, 40);
+  ctx.fill();
+  ctx.stroke();
+
+  // Top YALE crimson badge
+  const badgeW = 210;
+  const badgeH = 58;
+  const badgeX = (width - badgeW) / 2;
+  const badgeY = cy + 34;
+  ctx.fillStyle = '#231810';
+  drawRoundedRect(ctx, badgeX, badgeY + 5, badgeW, badgeH, 16);
+  ctx.fill();
+  ctx.fillStyle = '#B91C1C';
+  ctx.strokeStyle = '#231810';
+  ctx.lineWidth = 4;
+  drawRoundedRect(ctx, badgeX, badgeY, badgeW, badgeH, 16);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = '#FDE047';
+  ctx.font = '900 32px Impact, "Arial Black", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('🎓 YALE', width / 2, badgeY + badgeH / 2 + 1);
+
+  // Trophy emojis
+  ctx.font = '56px system-ui, Apple Color Emoji, Segoe UI Emoji, sans-serif';
+  ctx.fillText('🎉 🏆 🎊', width / 2, cy + 148);
+
+  // Winner headline (golden offset shadow + crimson fill)
+  const headline = `${winner.name.toUpperCase()} WINS!`;
+  ctx.font = '900 66px Impact, "Arial Black", sans-serif';
+  ctx.fillStyle = '#FDE047';
+  ctx.fillText(headline, width / 2 + 4, cy + 232 + 4);
+  ctx.fillStyle = '#B91C1C';
+  ctx.fillText(headline, width / 2, cy + 232);
+
+  // Subtitle
+  ctx.fillStyle = '#573B26';
+  ctx.font = '700 28px system-ui, -apple-system, sans-serif';
+  ctx.fillText(
+    `${winner.avatar} Conquered the YALE trail and entered the Stone Fortress!`,
+    width / 2,
+    cy + 296
+  );
+
+  // 3 Stat Boxes (No sync banner, no buttons!)
+  const stats = [
+    { value: String(winner.stats.rolls), label: 'Dice Rolls', color: '#B91C1C' },
+    { value: String(winner.stats.shortcutsTaken), label: 'Shortcuts', color: '#16A34A' },
+    { value: String(winner.stats.hazardsHit), label: 'Traps Survived', color: '#D97706' },
+  ];
+  const boxGap = 24;
+  const boxW = (cw - 112 - boxGap * 2) / 3;
+  const boxH = 152;
+  const startX = cx + 56;
+  const boxY = cy + 350;
+
+  stats.forEach((st, idx) => {
+    const bx = startX + idx * (boxW + boxGap);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.strokeStyle = '#231810';
+    ctx.lineWidth = 4.5;
+    drawRoundedRect(ctx, bx, boxY, boxW, boxH, 24);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = st.color;
+    ctx.font = '800 58px system-ui, -apple-system, sans-serif';
+    ctx.fillText(st.value, bx + boxW / 2, boxY + 62);
+
+    ctx.fillStyle = '#6B5344';
+    ctx.font = '700 23px system-ui, -apple-system, sans-serif';
+    ctx.fillText(st.label, bx + boxW / 2, boxY + 116);
+  });
+
+  // Clean Footer
+  ctx.fillStyle = '#6B5344';
+  ctx.font = '700 24px system-ui, -apple-system, sans-serif';
+  ctx.fillText(
+    `🏆 Champion of Sweetland Fortress  •  ${window.location.host}`,
+    width / 2,
+    cy + ch - 46
+  );
+
+  return new Promise((resolve) => {
+    canvas.toBlob((blob) => resolve(blob), 'image/png');
+  });
+}
+
 export function VictoryModal({
   winner,
   isSignedIn,
@@ -39,23 +193,50 @@ export function VictoryModal({
   onLeaveRoom,
   onClose,
 }: VictoryModalProps) {
-  const [shared, setShared] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const [sharedLabel, setSharedLabel] = useState<string | null>(null);
 
   const handleShareResult = async () => {
-    const shareText = `🏆 ${winner.name} conquered the YALE trail & reached Sweetland Fortress in ${winner.stats.rolls} rolls (${winner.stats.shortcutsTaken} shortcut${winner.stats.shortcutsTaken === 1 ? '' : 's'}, ${winner.stats.hazardsHit} trap${winner.stats.hazardsHit === 1 ? '' : 's'} survived)! Play YALE: ${window.location.origin}`;
+    if (sharing) return;
+    setSharing(true);
     try {
-      if (navigator.share) {
-        await navigator.share({
-          title: 'YALE Board Game Victory!',
-          text: shareText,
-        });
+      const blob = await generateVictoryCardPng(winner);
+      const caption = `🏆 ${winner.name} conquered the YALE trail in ${winner.stats.rolls} rolls! Play YALE: ${window.location.origin}`;
+
+      if (blob) {
+        const file = new File([blob], 'yale-victory.png', { type: 'image/png' });
+        if (
+          navigator.share &&
+          navigator.canShare &&
+          navigator.canShare({ files: [file] })
+        ) {
+          await navigator.share({
+            title: 'YALE Board Game Victory!',
+            text: caption,
+            files: [file],
+          });
+          setSharedLabel('Victory Card Shared!');
+        } else {
+          // Download image cleanly on desktop browsers without file share
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'yale-victory.png';
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(url);
+          setSharedLabel('Victory Card Image Saved!');
+        }
       } else {
-        await navigator.clipboard.writeText(shareText);
+        await navigator.clipboard.writeText(caption);
+        setSharedLabel('Result Copied!');
       }
-      setShared(true);
-      window.setTimeout(() => setShared(false), 2400);
+      window.setTimeout(() => setSharedLabel(null), 2600);
     } catch {
-      // user cancelled native share sheet or clipboard denied
+      // user cancelled share sheet
+    } finally {
+      setSharing(false);
     }
   };
 
@@ -112,7 +293,7 @@ export function VictoryModal({
           </div>
         </div>
 
-        {/* Cloud Score Sync Notice */}
+        {/* Cloud Score Sync Notice (shown in modal, excluded from shared image card) */}
         {isSignedIn ? (
           <div
             style={{
@@ -224,11 +405,18 @@ export function VictoryModal({
         <button
           type="button"
           className="btn"
+          disabled={sharing}
           style={{ width: '100%', marginTop: 10, padding: '9px 14px', fontSize: '0.9rem' }}
           onClick={() => void handleShareResult()}
         >
-          {shared ? <Check size={16} color="#16a34a" /> : <Share2 size={16} />}
-          {shared ? 'Result Copied — Ready to Paste!' : 'Share Score'}
+          {sharing ? (
+            <Loader2 size={16} className="spin" />
+          ) : sharedLabel ? (
+            <Check size={16} color="#16a34a" />
+          ) : (
+            <Share2 size={16} />
+          )}
+          {sharing ? 'Creating Card...' : sharedLabel || 'Share Score Card'}
         </button>
 
         <div
