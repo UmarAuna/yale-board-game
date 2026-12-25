@@ -146,7 +146,15 @@ export function ProfileModal({
         </button>
 
         {/* Profile Header */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 14 }}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 14,
+            marginBottom: 14,
+            paddingRight: 46,
+          }}
+        >
           <button
             type="button"
             className="player-avatar"
@@ -165,7 +173,15 @@ export function ProfileModal({
           </button>
           <div style={{ flex: 1, minWidth: 0 }}>
             {editingName ? (
-              <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 4 }}>
+              <div
+                style={{
+                  display: 'flex',
+                  gap: 6,
+                  alignItems: 'center',
+                  marginBottom: 4,
+                  flexWrap: 'wrap',
+                }}
+              >
                 <input
                   type="text"
                   className="text-input"
@@ -175,7 +191,12 @@ export function ProfileModal({
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') void handleSaveName();
                   }}
-                  style={{ padding: '5px 9px', fontSize: '0.92rem' }}
+                  style={{
+                    padding: '5px 9px',
+                    fontSize: '0.92rem',
+                    minWidth: 0,
+                    flex: '1 1 120px',
+                  }}
                   autoFocus
                 />
                 <button
@@ -183,7 +204,7 @@ export function ProfileModal({
                   className="btn btn-primary"
                   disabled={savingName}
                   onClick={() => void handleSaveName()}
-                  style={{ padding: '5px 10px', fontSize: '0.8rem' }}
+                  style={{ padding: '5px 10px', fontSize: '0.8rem', flexShrink: 0 }}
                 >
                   {savingName ? '...' : 'Save'}
                 </button>
