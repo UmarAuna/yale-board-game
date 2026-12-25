@@ -17,6 +17,7 @@ import { ConfettiCanvas } from './ConfettiCanvas';
 
 interface VictoryModalProps {
   winner: PlayerState;
+  viewer: PlayerState;
   isSignedIn: boolean;
   isOnlineRoom?: boolean;
   isRoomHost?: boolean;
@@ -49,7 +50,11 @@ function drawRoundedRect(
   ctx.closePath();
 }
 
-async function generateVictoryCardPng(winner: PlayerState): Promise<Blob | null> {
+async function generateResultCardPng(
+  viewer: PlayerState,
+  winner: PlayerState,
+  didWin: boolean
+): Promise<Blob | null> {
   const width = 1080;
   const height = 760;
   const canvas = document.createElement('canvas');
@@ -60,23 +65,25 @@ async function generateVictoryCardPng(winner: PlayerState): Promise<Blob | null>
 
   // Warm dark radial backdrop
   const bg = ctx.createRadialGradient(width / 2, 120, 40, width / 2, height / 2, 760);
-  bg.addColorStop(0, '#463020');
+  bg.addColorStop(0, didWin ? '#463020' : '#35261d');
   bg.addColorStop(1, '#1b130d');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, width, height);
 
-  // Decorative confetti dots in the background
-  const dots = ['#FACC15', '#EF4444', '#22C55E', '#38BDF8', '#FB923C'];
-  for (let i = 0; i < 36; i++) {
-    ctx.fillStyle = dots[i % dots.length];
-    ctx.globalAlpha = 0.25;
-    const dx = ((i * 197) % (width - 80)) + 40;
-    const dy = ((i * 131) % (height - 80)) + 40;
-    ctx.beginPath();
-    ctx.arc(dx, dy, 6 + (i % 6), 0, Math.PI * 2);
-    ctx.fill();
+  // Decorative dots only when victorious
+  if (didWin) {
+    const dots = ['#FACC15', '#EF4444', '#22C55E', '#38BDF8', '#FB923C'];
+    for (let i = 0; i < 36; i++) {
+      ctx.fillStyle = dots[i % dots.length];
+      ctx.globalAlpha = 0.25;
+      const dx = ((i * 197) % (width - 80)) + 40;
+      const dy = ((i * 131) % (height - 80)) + 40;
+      ctx.beginPath();
+      ctx.arc(dx, dy, 6 + (i % 6), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
   }
-  ctx.globalAlpha = 1;
 
   // Outer card drop shadow + main cream card
   const cx = 76;
@@ -116,32 +123,33 @@ async function generateVictoryCardPng(winner: PlayerState): Promise<Blob | null>
   ctx.textBaseline = 'middle';
   ctx.fillText('🎓 YALE', width / 2, badgeY + badgeH / 2 + 1);
 
-  // Trophy emojis
+  // Header emojis
   ctx.font = '56px system-ui, Apple Color Emoji, Segoe UI Emoji, sans-serif';
-  ctx.fillText('🎉 🏆 🎊', width / 2, cy + 148);
+  ctx.fillText(didWin ? '🎉 🏆 🎊' : '😅 🎲', width / 2, cy + 148);
 
-  // Winner headline (golden offset shadow + crimson fill)
-  const headline = `${winner.name.toUpperCase()} WINS!`;
-  ctx.font = '900 66px Impact, "Arial Black", sans-serif';
-  ctx.fillStyle = '#FDE047';
+  // Personalized Headline
+  const headline = didWin
+    ? `${viewer.name.toUpperCase()} WINS!`
+    : 'BETTER LUCK NEXT TIME!';
+  ctx.font = '900 60px Impact, "Arial Black", sans-serif';
+  ctx.fillStyle = didWin ? '#FDE047' : '#FDE68A';
   ctx.fillText(headline, width / 2 + 4, cy + 232 + 4);
-  ctx.fillStyle = '#B91C1C';
+  ctx.fillStyle = didWin ? '#B91C1C' : '#573B26';
   ctx.fillText(headline, width / 2, cy + 232);
 
   // Subtitle
   ctx.fillStyle = '#573B26';
-  ctx.font = '700 28px system-ui, -apple-system, sans-serif';
-  ctx.fillText(
-    `${winner.avatar} Conquered the YALE trail and entered the Stone Fortress!`,
-    width / 2,
-    cy + 296
-  );
+  ctx.font = '700 26px system-ui, -apple-system, sans-serif';
+  const subtitle = didWin
+    ? `${viewer.avatar} Conquered the YALE trail and entered the Stone Fortress!`
+    : `${viewer.avatar} ${viewer.name} — ${winner.name} reached the Fortress first. Come back stronger!`;
+  ctx.fillText(subtitle, width / 2, cy + 296);
 
-  // 3 Stat Boxes (No sync banner, no buttons!)
+  // Viewer's own 3 Stat Boxes
   const stats = [
-    { value: String(winner.stats.rolls), label: 'Dice Rolls', color: '#B91C1C' },
-    { value: String(winner.stats.shortcutsTaken), label: 'Shortcuts', color: '#16A34A' },
-    { value: String(winner.stats.hazardsHit), label: 'Traps Survived', color: '#D97706' },
+    { value: String(viewer.stats.rolls), label: 'Your Rolls', color: '#B91C1C' },
+    { value: String(viewer.stats.shortcutsTaken), label: 'Your Shortcuts', color: '#16A34A' },
+    { value: String(viewer.stats.hazardsHit), label: 'Traps Survived', color: '#D97706' },
   ];
   const boxGap = 24;
   const boxW = (cw - 112 - boxGap * 2) / 3;
@@ -163,7 +171,7 @@ async function generateVictoryCardPng(winner: PlayerState): Promise<Blob | null>
     ctx.fillText(st.value, bx + boxW / 2, boxY + 62);
 
     ctx.fillStyle = '#6B5344';
-    ctx.font = '700 23px system-ui, -apple-system, sans-serif';
+    ctx.font = '700 22px system-ui, -apple-system, sans-serif';
     ctx.fillText(st.label, bx + boxW / 2, boxY + 116);
   });
 
@@ -171,7 +179,9 @@ async function generateVictoryCardPng(winner: PlayerState): Promise<Blob | null>
   ctx.fillStyle = '#6B5344';
   ctx.font = '700 24px system-ui, -apple-system, sans-serif';
   ctx.fillText(
-    `🏆 Champion of Sweetland Fortress  •  ${window.location.host}`,
+    didWin
+      ? `🏆 Champion of Sweetland Fortress  •  ${window.location.host}`
+      : `🎲 YALE Board Game  •  ${window.location.host}`,
     width / 2,
     cy + ch - 46
   );
@@ -183,6 +193,7 @@ async function generateVictoryCardPng(winner: PlayerState): Promise<Blob | null>
 
 export function VictoryModal({
   winner,
+  viewer,
   isSignedIn,
   isOnlineRoom = false,
   isRoomHost = false,
@@ -196,37 +207,40 @@ export function VictoryModal({
   const [sharing, setSharing] = useState(false);
   const [sharedLabel, setSharedLabel] = useState<string | null>(null);
 
+  const didViewerWin = viewer.id === winner.id;
+
   const handleShareResult = async () => {
     if (sharing) return;
     setSharing(true);
     try {
-      const blob = await generateVictoryCardPng(winner);
-      const caption = `🏆 ${winner.name} conquered the YALE trail in ${winner.stats.rolls} rolls! Play YALE: ${window.location.origin}`;
+      const blob = await generateResultCardPng(viewer, winner, didViewerWin);
+      const caption = didViewerWin
+        ? `🏆 ${viewer.name} conquered the YALE trail in ${viewer.stats.rolls} rolls! Play YALE: ${window.location.origin}`
+        : `🎲 ${viewer.name} finished a YALE match (${winner.name} won this round — rematch time!). Play YALE: ${window.location.origin}`;
 
       if (blob) {
-        const file = new File([blob], 'yale-victory.png', { type: 'image/png' });
+        const file = new File([blob], 'yale-result.png', { type: 'image/png' });
         if (
           navigator.share &&
           navigator.canShare &&
           navigator.canShare({ files: [file] })
         ) {
           await navigator.share({
-            title: 'YALE Board Game Victory!',
+            title: didViewerWin ? 'YALE Board Game Victory!' : 'YALE Board Game Match',
             text: caption,
             files: [file],
           });
-          setSharedLabel('Victory Card Shared!');
+          setSharedLabel('Result Card Shared!');
         } else {
-          // Download image cleanly on desktop browsers without file share
           const url = URL.createObjectURL(blob);
           const a = document.createElement('a');
           a.href = url;
-          a.download = 'yale-victory.png';
+          a.download = 'yale-result.png';
           document.body.appendChild(a);
           a.click();
           a.remove();
           URL.revokeObjectURL(url);
-          setSharedLabel('Victory Card Image Saved!');
+          setSharedLabel('Result Card Saved!');
         }
       } else {
         await navigator.clipboard.writeText(caption);
@@ -247,7 +261,8 @@ export function VictoryModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <ConfettiCanvas />
+      {/* Only celebrate with confetti if THIS viewer won! */}
+      {didViewerWin && <ConfettiCanvas />}
       <div className="modal-card" style={{ textAlign: 'center', position: 'relative' }}>
         <button
           type="button"
@@ -258,36 +273,44 @@ export function VictoryModal({
         >
           <X size={16} />
         </button>
-        <div className="confetti-row">🎉 🏆 🎊</div>
+
+        <div className={didViewerWin ? 'confetti-row' : undefined} style={{ fontSize: '2.2rem' }}>
+          {didViewerWin ? '🎉 🏆 🎊' : '😅 🎲'}
+        </div>
+
         <h2
           className="font-comic"
           style={{
-            fontSize: '2.5rem',
+            fontSize: didViewerWin ? '2.5rem' : '2.1rem',
             margin: '6px 0',
-            color: '#b91c1c',
-            textShadow: '2px 2px 0 #fde047',
+            color: didViewerWin ? '#b91c1c' : '#573b26',
+            textShadow: didViewerWin ? '2px 2px 0 #fde047' : '2px 2px 0 #fde68a',
           }}
         >
-          {winner.name} Wins!
+          {didViewerWin ? `${viewer.name} Wins!` : 'Better Luck Next Time!'}
         </h2>
+
         <p style={{ margin: '0 0 14px 0', fontWeight: 700, color: '#573b26' }}>
-          {winner.avatar} Conquered the YALE trail and entered the Stone Fortress!
+          {didViewerWin
+            ? `${viewer.avatar} You conquered the YALE trail and entered the Stone Fortress!`
+            : `${winner.avatar} ${winner.name} reached the Fortress first. Shake it off and do better next round!`}
         </p>
 
+        {/* Viewer's Own Stats */}
         <div className="stats-grid">
           <div className="stat-box">
-            <div className="stat-value">{winner.stats.rolls}</div>
-            <div className="stat-label">Dice Rolls</div>
+            <div className="stat-value">{viewer.stats.rolls}</div>
+            <div className="stat-label">Your Rolls</div>
           </div>
           <div className="stat-box">
             <div className="stat-value" style={{ color: '#16a34a' }}>
-              {winner.stats.shortcutsTaken}
+              {viewer.stats.shortcutsTaken}
             </div>
-            <div className="stat-label">Shortcuts</div>
+            <div className="stat-label">Your Shortcuts</div>
           </div>
           <div className="stat-box">
             <div className="stat-value" style={{ color: '#d97706' }}>
-              {winner.stats.hazardsHit}
+              {viewer.stats.hazardsHit}
             </div>
             <div className="stat-label">Traps Survived</div>
           </div>
@@ -316,7 +339,7 @@ export function VictoryModal({
               ? 'Syncing your score to the leaderboard...'
               : scoreSyncStatus === 'error'
                 ? 'Could not sync score right now.'
-                : 'Score synced & saved to your account!'}
+                : 'Your score synced & saved to your account!'}
           </div>
         ) : (
           <div
@@ -387,7 +410,7 @@ export function VictoryModal({
                 onClick={onPlayAgain}
               >
                 <RotateCcw size={18} />
-                Play Again
+                {didViewerWin ? 'Play Again' : 'Try Again'}
               </button>
               <button
                 type="button"
@@ -430,7 +453,10 @@ export function VictoryModal({
             fontWeight: 700,
           }}
         >
-          <Trophy size={14} /> Champion of Sweetland Fortress
+          <Trophy size={14} />
+          {didViewerWin
+            ? 'Champion of Sweetland Fortress'
+            : 'Keep rolling — the Fortress awaits!'}
         </div>
       </div>
     </div>

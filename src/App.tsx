@@ -846,10 +846,19 @@ export default function App() {
         />
       )}
 
-      {/* Victory Modal */}
+      {/* Victory / Result Modal (personalized to this viewer) */}
       {isFinished && winner && !showSetupModal && !dismissedVictory && (
         <VictoryModal
           winner={winner}
+          viewer={
+            online.isInActiveOnlineGame
+              ? online.onlinePlayers.find((p) => p.id === online.session?.playerId) ??
+                online.onlinePlayers[0] ??
+                winner
+              : gameState.players.find((p) => !p.isBot) ??
+                gameState.players[0] ??
+                winner
+          }
           isSignedIn={Boolean(authUser)}
           isOnlineRoom={online.isInActiveOnlineGame}
           isRoomHost={Boolean(online.session?.isHost)}
