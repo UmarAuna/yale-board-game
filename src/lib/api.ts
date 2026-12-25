@@ -1,9 +1,7 @@
 import { authClient, isNeonAuthConfigured } from './auth';
 
-const apiBaseUrl = (import.meta.env.VITE_NEON_API_URL as string | undefined)?.replace(
-  /\/$/,
-  ''
-);
+// Always route through same-origin '/api' proxy (Vercel rewrite in prod, Vite proxy in dev)
+const apiBaseUrl = '/api';
 
 export interface LeaderboardEntry {
   user_id: string;

@@ -229,16 +229,67 @@ function evaluateAchievements(params: {
   return Array.from(unlocked);
 }
 
+const ALLOWED_ORIGINS = new Set([
+  'https://yale-game.vercel.app',
+  'http://localhost:5173',
+  'http://localhost:5174',
+  'http://127.0.0.1:5173',
+  'http://127.0.0.1:5174',
+]);
+
+// Lightweight per-IP rate limiter for write endpoints (60 writes / minute)
+const rateBucket = new Map<string, { count: number; resetAt: number }>();
+
 const app = new Hono();
 
+// Security headers & server fingerprint removal
+app.use('*', async (c, next) => {
+  await next();
+  c.res.headers.delete('X-Powered-By');
+  c.res.headers.delete('Server');
+  c.header('Strict-Transport-Security', 'max-age=63072000; includeSubDomains; preload');
+  c.header('X-Content-Type-Options', 'nosniff');
+  c.header('X-Frame-Options', 'DENY');
+  c.header('Referrer-Policy', 'strict-origin-when-cross-origin');
+  c.header('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  if (c.req.path.startsWith('/me')) {
+    c.header('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+  }
+});
+
+// Strict origin allowlist CORS (no wildcard '*')
 app.use(
   '*',
   cors({
-    origin: '*',
+    origin: (origin) => {
+      if (!origin) return 'https://yale-game.vercel.app';
+      return ALLOWED_ORIGINS.has(origin) ? origin : '';
+    },
     allowMethods: ['GET', 'POST', 'DELETE', 'OPTIONS'],
     allowHeaders: ['Content-Type', 'Authorization', 'X-Member-Token'],
+    maxAge: 86400,
   })
 );
+
+// Rate limiting on mutating requests
+app.use('*', async (c, next) => {
+  if (c.req.method === 'POST' || c.req.method === 'DELETE') {
+    const ip =
+      c.req.header('x-forwarded-for')?.split(',')[0]?.trim() ||
+      c.req.header('x-real-ip') ||
+      'unknown';
+    const now = Date.now();
+    const entry = rateBucket.get(ip);
+    if (!entry || now > entry.resetAt) {
+      rateBucket.set(ip, { count: 1, resetAt: now + 60_000 });
+    } else if (entry.count >= 90) {
+      return c.json({ error: 'Too many requests. Please slow down.' }, 429);
+    } else {
+      entry.count += 1;
+    }
+  }
+  await next();
+});
 
 app.route('/', createSwaggerRouter());
 

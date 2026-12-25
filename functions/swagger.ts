@@ -9,7 +9,10 @@ export function buildOpenApiSpec(serverUrl: string) {
       description:
         'Backend API for the YALE 33-tile adventure board game — Leaderboard, User Profiles & Achievements, Match History, and 10-Player Online Multiplayer Rooms.',
     },
-    servers: [{ url: serverUrl, description: 'Production Neon Function' }],
+    servers: [
+      { url: '/api', description: 'Same-origin Vercel API Proxy (yale-game.vercel.app/api)' },
+      { url: serverUrl, description: 'Direct API Origin' },
+    ],
     tags: [
       { name: 'System', description: 'Health & service diagnostics' },
       { name: 'Leaderboard & Profile', description: 'Rankings, user profiles, achievements & match history' },
@@ -376,11 +379,14 @@ export function createSwaggerRouter() {
     <div id="swagger-ui"></div>
     <script src="https://unpkg.com/swagger-ui-dist@5/swagger-ui-bundle.js"></script>
     <script>
+      const specUrl = window.location.pathname.startsWith('/api')
+        ? '/api/openapi.json'
+        : '/openapi.json';
       window.ui = SwaggerUIBundle({
-        url: '/openapi.json',
+        url: specUrl,
         dom_id: '#swagger-ui',
         deepLinking: true,
-        persistAuthorization: true,
+        persistAuthorization: false,
       });
     </script>
   </body>

@@ -74,6 +74,7 @@ export default function App() {
   >('idle');
   const savedWinnerTurnRef = useRef<number | null>(null);
   const claimedRoomRef = useRef<string | null>(null);
+  const syncedUserIdRef = useRef<string | null>(null);
 
   // Close Menu dropdown when clicking outside
   useEffect(() => {
@@ -145,19 +146,27 @@ export default function App() {
     }
   }, [isFinished]);
 
-  // Sync Player 1 name & profile on sign-in, and revert to "Cabin" when signed out
+  // Sync Player 1 name & profile ONCE per sign-in, and revert to "Cabin" when signed out
+  const authUserId = authUser?.id ?? null;
+  const authUserName = authUser?.name ?? null;
+  const authUserEmail = authUser?.email ?? null;
+
   useEffect(() => {
-    if (!authUser) {
+    if (!authUserId) {
+      syncedUserIdRef.current = null;
       setCustomDisplayName(null);
       setPrimaryName('Cabin');
       return;
     }
+    if (syncedUserIdRef.current === authUserId) return;
+    syncedUserIdRef.current = authUserId;
+
     const signedInName =
-      authUser.name || authUser.email?.split('@')[0] || 'Player';
+      authUserName || authUserEmail?.split('@')[0] || 'Player';
     setPrimaryName(signedInName);
     void syncUserProfile({
       displayName: signedInName,
-      email: authUser.email || undefined,
+      email: authUserEmail || undefined,
     }).then((profile) => {
       if (profile?.display_name) {
         setCustomDisplayName(profile.display_name);
@@ -167,7 +176,7 @@ export default function App() {
         setPrimaryAvatar(profile.avatar);
       }
     });
-  }, [authUser, setPrimaryAvatar, setPrimaryName]);
+  }, [authUserId, authUserName, authUserEmail, setPrimaryAvatar, setPrimaryName]);
 
   // Claim an online guest room match score automatically if guest signs in on Victory screen
   useEffect(() => {
