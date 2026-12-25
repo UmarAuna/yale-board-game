@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 
-export function buildOpenApiSpec(serverUrl: string) {
+export function buildOpenApiSpec() {
   return {
     openapi: '3.0.3',
     info: {
@@ -10,11 +10,11 @@ export function buildOpenApiSpec(serverUrl: string) {
         'Backend API for the YALE 33-tile adventure board game — Leaderboard, User Profiles & Achievements, Match History, and 10-Player Online Multiplayer Rooms.',
     },
     servers: [
-      { url: '/api', description: 'Same-origin Vercel API Proxy (yale-game.vercel.app/api)' },
-      { url: serverUrl, description: 'Direct API Origin' },
+      { url: '/api', description: 'YALE Game API (https://yale-game.vercel.app/api)' },
     ],
     tags: [
-      { name: 'System', description: 'Health & service diagnostics' },
+      { name: 'Authentication', description: 'Sign up, sign in (Email & Google OAuth), session, JWT token & sign out' },
+      { name: 'System', description: 'Health, OpenAPI spec & service diagnostics' },
       { name: 'Leaderboard & Profile', description: 'Rankings, user profiles, achievements & match history' },
       { name: 'Rooms', description: '10-player online multiplayer rooms, turns, chat & reactions' },
     ],
@@ -24,7 +24,7 @@ export function buildOpenApiSpec(serverUrl: string) {
           type: 'http',
           scheme: 'bearer',
           bearerFormat: 'JWT',
-          description: 'Short-lived Neon Auth JWT (from authClient.token())',
+          description: 'Short-lived session JWT obtained from GET /auth/token after signing in',
         },
         MemberToken: {
           type: 'apiKey',
@@ -35,12 +35,124 @@ export function buildOpenApiSpec(serverUrl: string) {
       },
     },
     paths: {
+      '/auth/sign-up/email': {
+        post: {
+          tags: ['Authentication'],
+          summary: 'Create a new account with email and password',
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['name', 'email', 'password'],
+                  properties: {
+                    name: { type: 'string', example: 'Cabin' },
+                    email: { type: 'string', format: 'email', example: 'player@example.com' },
+                    password: { type: 'string', minLength: 8, example: 'StrongPass123!' },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            '200': { description: 'Account created and session cookie set' },
+            '400': { description: 'Validation error or email already registered' },
+          },
+        },
+      },
+      '/auth/sign-in/email': {
+        post: {
+          tags: ['Authentication'],
+          summary: 'Sign in with email and password',
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['email', 'password'],
+                  properties: {
+                    email: { type: 'string', format: 'email', example: 'player@example.com' },
+                    password: { type: 'string', example: 'StrongPass123!' },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            '200': { description: 'Signed in successfully and session cookie set' },
+            '401': { description: 'Invalid email or password' },
+          },
+        },
+      },
+      '/auth/sign-in/social': {
+        post: {
+          tags: ['Authentication'],
+          summary: 'Initiate Google OAuth sign-in flow',
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['provider'],
+                  properties: {
+                    provider: { type: 'string', enum: ['google'], example: 'google' },
+                    callbackURL: { type: 'string', example: 'https://yale-game.vercel.app' },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            '200': { description: 'Returns OAuth redirect URL for Google consent screen' },
+          },
+        },
+      },
+      '/auth/get-session': {
+        get: {
+          tags: ['Authentication'],
+          summary: 'Get the currently signed-in user session',
+          responses: {
+            '200': { description: 'Active user & session object (or null if signed out)' },
+          },
+        },
+      },
+      '/auth/token': {
+        get: {
+          tags: ['Authentication'],
+          summary: 'Exchange active session cookie for a short-lived Bearer JWT',
+          responses: {
+            '200': { description: 'Returns { token } to pass in Authorization: Bearer <token>' },
+            '401': { description: 'Not signed in' },
+          },
+        },
+      },
+      '/auth/sign-out': {
+        post: {
+          tags: ['Authentication'],
+          summary: 'Sign out and invalidate the current session',
+          responses: {
+            '200': { description: 'Signed out cleanly' },
+          },
+        },
+      },
       '/health': {
         get: {
           tags: ['System'],
-          summary: 'API & Postgres health check',
+          summary: 'API & database health check',
           responses: {
             '200': { description: 'Database connected and tables verified' },
+          },
+        },
+      },
+      '/openapi.json': {
+        get: {
+          tags: ['System'],
+          summary: 'Download the OpenAPI 3.0.3 specification JSON',
+          responses: {
+            '200': { description: 'OpenAPI JSON document' },
           },
         },
       },
@@ -358,8 +470,7 @@ export function createSwaggerRouter() {
   const swagger = new Hono();
 
   swagger.get('/openapi.json', (c) => {
-    const origin = new URL(c.req.url).origin;
-    return c.json(buildOpenApiSpec(origin));
+    return c.json(buildOpenApiSpec());
   });
 
   swagger.get('/docs', (c) => {

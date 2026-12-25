@@ -252,7 +252,7 @@ app.use('*', async (c, next) => {
   c.header('X-Frame-Options', 'DENY');
   c.header('Referrer-Policy', 'strict-origin-when-cross-origin');
   c.header('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
-  if (c.req.path.startsWith('/me')) {
+  if (c.req.path.startsWith('/me') || c.req.path.startsWith('/auth')) {
     c.header('Cache-Control', 'no-store, no-cache, must-revalidate, private');
   }
 });
@@ -267,6 +267,7 @@ app.use(
     },
     allowMethods: ['GET', 'POST', 'DELETE', 'OPTIONS'],
     allowHeaders: ['Content-Type', 'Authorization', 'X-Member-Token'],
+    credentials: true,
     maxAge: 86400,
   })
 );
@@ -292,6 +293,72 @@ app.use('*', async (c, next) => {
 });
 
 app.route('/', createSwaggerRouter());
+
+// Proxy Auth endpoints (/api/auth/*) so Swagger & API clients can call Sign Up, Sign In, Google OAuth, Session, Token & Sign Out through the Vercel domain
+app.all('/auth/*', async (c) => {
+  if (!authBaseUrl) {
+    return c.json({ error: 'Authentication service is not configured.' }, 503);
+  }
+  const subPath = c.req.path.replace(/^\/auth/, '');
+  const reqUrl = new URL(c.req.url);
+  const targetUrl = `${authBaseUrl.replace(/\/+$/, '')}${subPath}${reqUrl.search}`;
+
+  const forwardHeaders = new Headers();
+  const contentType = c.req.header('content-type');
+  if (contentType) forwardHeaders.set('content-type', contentType);
+  const cookie = c.req.header('cookie');
+  if (cookie) forwardHeaders.set('cookie', cookie);
+  const authHeader = c.req.header('authorization');
+  if (authHeader) forwardHeaders.set('authorization', authHeader);
+  const reqOrigin = c.req.header('origin');
+  forwardHeaders.set(
+    'origin',
+    reqOrigin && ALLOWED_ORIGINS.has(reqOrigin)
+      ? reqOrigin
+      : 'https://yale-game.vercel.app'
+  );
+
+  const method = c.req.method.toUpperCase();
+  const hasBody = method !== 'GET' && method !== 'HEAD';
+  const bodyBuffer = hasBody ? await c.req.arrayBuffer() : undefined;
+
+  try {
+    const upstream = await fetch(targetUrl, {
+      method,
+      headers: forwardHeaders,
+      body: hasBody && bodyBuffer && bodyBuffer.byteLength > 0 ? bodyBuffer : undefined,
+      redirect: 'manual',
+    });
+
+    const respHeaders = new Headers();
+    const upstreamContentType = upstream.headers.get('content-type');
+    if (upstreamContentType) respHeaders.set('content-type', upstreamContentType);
+    const location = upstream.headers.get('location');
+    if (location) respHeaders.set('location', location);
+    respHeaders.set('cache-control', 'no-store, no-cache, must-revalidate, private');
+
+    const setCookies =
+      typeof (upstream.headers as unknown as { getSetCookie?: () => string[] }).getSetCookie === 'function'
+        ? (upstream.headers as unknown as { getSetCookie: () => string[] }).getSetCookie()
+        : upstream.headers.get('set-cookie')
+          ? [upstream.headers.get('set-cookie') as string]
+          : [];
+    for (const sc of setCookies) {
+      respHeaders.append('set-cookie', sc.replace(/;\s*Domain=[^;]+/gi, ''));
+    }
+
+    const respBody = await upstream.arrayBuffer();
+    return new Response(respBody, {
+      status: upstream.status,
+      headers: respHeaders,
+    });
+  } catch (err) {
+    return c.json(
+      { error: err instanceof Error ? err.message : 'Auth proxy error' },
+      502
+    );
+  }
+});
 
 app.route(
   '/rooms',
