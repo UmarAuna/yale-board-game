@@ -22,6 +22,34 @@ const PIP_MAP: Record<number, number[]> = {
   6: [0, 2, 3, 5, 6, 8],
 };
 
+// Exact 3D cube rotation that brings each face (1..6) cleanly to the front
+const FACE_ROTATION: Record<number, string> = {
+  1: 'rotateX(0deg) rotateY(0deg)',
+  2: 'rotateX(0deg) rotateY(-90deg)',
+  3: 'rotateX(-90deg) rotateY(0deg)',
+  4: 'rotateX(90deg) rotateY(0deg)',
+  5: 'rotateX(0deg) rotateY(90deg)',
+  6: 'rotateX(0deg) rotateY(180deg)',
+};
+
+function DieFace({ face, className }: { face: number; className: string }) {
+  const pips = PIP_MAP[face] ?? PIP_MAP[1];
+  return (
+    <div className={`dice-face ${className}`}>
+      {Array.from({ length: 9 }).map((_, idx) =>
+        pips.includes(idx) ? (
+          <span
+            key={idx}
+            className={`pip ${face === 1 || face === 6 ? 'red' : ''}`}
+          />
+        ) : (
+          <span key={idx} />
+        )
+      )}
+    </div>
+  );
+}
+
 export function DiceRoller({
   value,
   isRolling,
@@ -32,8 +60,6 @@ export function DiceRoller({
   turnSecondsLeft = null,
   onRoll,
 }: DiceRollerProps) {
-  const pips = PIP_MAP[value] ?? PIP_MAP[1];
-
   let hint = 'Press Roll or Spacebar';
   if (currentPlayer.isBot) {
     hint = `${currentPlayer.name} (Bot) is thinking...`;
@@ -46,6 +72,8 @@ export function DiceRoller({
   } else if (currentPlayer.trappedAtRoadblock) {
     hint = 'Blocked at Tile 3 — roll a 3 to break through!';
   }
+
+  const canClickDie = !disabled && !currentPlayer.isBot;
 
   return (
     <div className="panel-card">
@@ -85,19 +113,34 @@ export function DiceRoller({
 
       <div className="dice-area">
         <div
-          className={`dice-cube ${isRolling ? 'rolling' : ''}`}
-          aria-label={`Die showing ${value}`}
+          className={`dice-scene ${canClickDie ? 'clickable' : ''}`}
+          role="button"
+          tabIndex={canClickDie ? 0 : -1}
+          aria-label={`3D Die showing ${value}`}
+          onClick={() => canClickDie && onRoll()}
+          onKeyDown={(e) => {
+            if (canClickDie && (e.key === 'Enter' || e.key === ' ')) {
+              e.preventDefault();
+              onRoll();
+            }
+          }}
         >
-          {Array.from({ length: 9 }).map((_, idx) =>
-            pips.includes(idx) ? (
-              <span
-                key={idx}
-                className={`pip ${value === 1 || value === 6 ? 'red' : ''}`}
-              />
-            ) : (
-              <span key={idx} />
-            )
-          )}
+          <div
+            className={`dice-cube-3d ${isRolling ? 'rolling' : ''}`}
+            style={
+              isRolling
+                ? undefined
+                : { transform: FACE_ROTATION[value] ?? FACE_ROTATION[1] }
+            }
+          >
+            <DieFace face={1} className="face-front" />
+            <DieFace face={6} className="face-back" />
+            <DieFace face={2} className="face-right" />
+            <DieFace face={5} className="face-left" />
+            <DieFace face={3} className="face-top" />
+            <DieFace face={4} className="face-bottom" />
+          </div>
+          <div className={`dice-shadow-3d ${isRolling ? 'rolling' : ''}`} />
         </div>
 
         <button
