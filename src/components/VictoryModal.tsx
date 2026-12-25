@@ -50,13 +50,46 @@ function drawRoundedRect(
   ctx.closePath();
 }
 
+function drawWrappedText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  centerX: number,
+  startY: number,
+  maxWidth: number,
+  lineHeight: number
+) {
+  const words = text.split(' ');
+  const lines: string[] = [];
+  let current = '';
+
+  for (const word of words) {
+    const test = current ? `${current} ${word}` : word;
+    if (ctx.measureText(test).width > maxWidth && current) {
+      lines.push(current);
+      current = word;
+    } else {
+      current = test;
+    }
+  }
+  if (current) lines.push(current);
+
+  const offsetY = lines.length > 1 ? -((lines.length - 1) * lineHeight) / 2 : 0;
+  lines.forEach((line, idx) => {
+    ctx.fillText(line, centerX, startY + offsetY + idx * lineHeight);
+  });
+}
+
 async function generateResultCardPng(
   viewer: PlayerState,
   winner: PlayerState,
   didWin: boolean
 ): Promise<Blob | null> {
+  if (document.fonts?.ready) {
+    await document.fonts.ready;
+  }
+
   const width = 1080;
-  const height = 760;
+  const height = 820;
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
@@ -64,18 +97,18 @@ async function generateResultCardPng(
   if (!ctx) return null;
 
   // Warm dark radial backdrop
-  const bg = ctx.createRadialGradient(width / 2, 120, 40, width / 2, height / 2, 760);
+  const bg = ctx.createRadialGradient(width / 2, 120, 40, width / 2, height / 2, 780);
   bg.addColorStop(0, didWin ? '#463020' : '#35261d');
   bg.addColorStop(1, '#1b130d');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, width, height);
 
-  // Decorative dots only when victorious
+  // Decorative confetti dots only when victorious
   if (didWin) {
     const dots = ['#FACC15', '#EF4444', '#22C55E', '#38BDF8', '#FB923C'];
     for (let i = 0; i < 36; i++) {
       ctx.fillStyle = dots[i % dots.length];
-      ctx.globalAlpha = 0.25;
+      ctx.globalAlpha = 0.28;
       const dx = ((i * 197) % (width - 80)) + 40;
       const dy = ((i * 131) % (height - 80)) + 40;
       ctx.beginPath();
@@ -86,10 +119,10 @@ async function generateResultCardPng(
   }
 
   // Outer card drop shadow + main cream card
-  const cx = 76;
-  const cy = 62;
-  const cw = width - 152;
-  const ch = height - 124;
+  const cx = 68;
+  const cy = 56;
+  const cw = width - 136;
+  const ch = height - 112;
 
   ctx.fillStyle = '#231810';
   drawRoundedRect(ctx, cx, cy + 14, cw, ch, 40);
@@ -103,8 +136,8 @@ async function generateResultCardPng(
   ctx.stroke();
 
   // Top YALE crimson badge
-  const badgeW = 210;
-  const badgeH = 58;
+  const badgeW = 220;
+  const badgeH = 60;
   const badgeX = (width - badgeW) / 2;
   const badgeY = cy + 34;
   ctx.fillStyle = '#231810';
@@ -118,32 +151,38 @@ async function generateResultCardPng(
   ctx.stroke();
 
   ctx.fillStyle = '#FDE047';
-  ctx.font = '900 32px Impact, "Arial Black", sans-serif';
+  ctx.font = '400 36px "Bangers", "Fredoka", sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('🎓 YALE', width / 2, badgeY + badgeH / 2 + 1);
+  ctx.fillText('🎓 YALE', width / 2, badgeY + badgeH / 2 + 2);
 
   // Header emojis
-  ctx.font = '56px system-ui, Apple Color Emoji, Segoe UI Emoji, sans-serif';
-  ctx.fillText(didWin ? '🎉 🏆 🎊' : '😅 🎲', width / 2, cy + 148);
+  ctx.font = '56px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
+  ctx.fillText(didWin ? '🎉 🏆 🎊' : '😅 🎲', width / 2, cy + 150);
 
-  // Personalized Headline
+  // Personalized Headline (auto-scaled Bangers font to fit cleanly inside card)
   const headline = didWin
     ? `${viewer.name.toUpperCase()} WINS!`
     : 'BETTER LUCK NEXT TIME!';
-  ctx.font = '900 60px Impact, "Arial Black", sans-serif';
+  let headlineSize = 72;
+  const maxHeadlineWidth = cw - 110;
+  ctx.font = `400 ${headlineSize}px "Bangers", "Fredoka", sans-serif`;
+  while (ctx.measureText(headline).width > maxHeadlineWidth && headlineSize > 42) {
+    headlineSize -= 4;
+    ctx.font = `400 ${headlineSize}px "Bangers", "Fredoka", sans-serif`;
+  }
   ctx.fillStyle = didWin ? '#FDE047' : '#FDE68A';
-  ctx.fillText(headline, width / 2 + 4, cy + 232 + 4);
+  ctx.fillText(headline, width / 2 + 4, cy + 236 + 4);
   ctx.fillStyle = didWin ? '#B91C1C' : '#573B26';
-  ctx.fillText(headline, width / 2, cy + 232);
+  ctx.fillText(headline, width / 2, cy + 236);
 
-  // Subtitle
+  // Word-wrapped Subtitle (strictly inside card margins)
   ctx.fillStyle = '#573B26';
-  ctx.font = '700 26px system-ui, -apple-system, sans-serif';
+  ctx.font = '700 26px "Nunito", "Fredoka", sans-serif';
   const subtitle = didWin
-    ? `${viewer.avatar} Conquered the YALE trail and entered the Stone Fortress!`
-    : `${viewer.avatar} ${viewer.name} — ${winner.name} reached the Fortress first. Come back stronger!`;
-  ctx.fillText(subtitle, width / 2, cy + 296);
+    ? `${viewer.avatar} You conquered the YALE trail and entered the Stone Fortress!`
+    : `${viewer.avatar} ${viewer.name} — ${winner.name} reached the Fortress first. Shake it off and do better next round!`;
+  drawWrappedText(ctx, subtitle, width / 2, cy + 318, cw - 128, 36);
 
   // Viewer's own 3 Stat Boxes
   const stats = [
@@ -153,9 +192,9 @@ async function generateResultCardPng(
   ];
   const boxGap = 24;
   const boxW = (cw - 112 - boxGap * 2) / 3;
-  const boxH = 152;
+  const boxH = 160;
   const startX = cx + 56;
-  const boxY = cy + 350;
+  const boxY = cy + 394;
 
   stats.forEach((st, idx) => {
     const bx = startX + idx * (boxW + boxGap);
@@ -167,23 +206,23 @@ async function generateResultCardPng(
     ctx.stroke();
 
     ctx.fillStyle = st.color;
-    ctx.font = '800 58px system-ui, -apple-system, sans-serif';
-    ctx.fillText(st.value, bx + boxW / 2, boxY + 62);
+    ctx.font = '700 62px "Fredoka", "Nunito", sans-serif';
+    ctx.fillText(st.value, bx + boxW / 2, boxY + 66);
 
     ctx.fillStyle = '#6B5344';
-    ctx.font = '700 22px system-ui, -apple-system, sans-serif';
-    ctx.fillText(st.label, bx + boxW / 2, boxY + 116);
+    ctx.font = '700 22px "Nunito", sans-serif';
+    ctx.fillText(st.label, bx + boxW / 2, boxY + 122);
   });
 
   // Clean Footer
   ctx.fillStyle = '#6B5344';
-  ctx.font = '700 24px system-ui, -apple-system, sans-serif';
+  ctx.font = '700 24px "Nunito", "Fredoka", sans-serif';
   ctx.fillText(
     didWin
       ? `🏆 Champion of Sweetland Fortress  •  ${window.location.host}`
       : `🎲 YALE Board Game  •  ${window.location.host}`,
     width / 2,
-    cy + ch - 46
+    cy + ch - 48
   );
 
   return new Promise((resolve) => {
