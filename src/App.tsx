@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   Image as ImageIcon,
+  Loader2,
   LogIn,
   LogOut,
   Menu,
@@ -66,6 +67,7 @@ export default function App() {
   const [sidebarFeedTab, setSidebarFeedTab] = useState<'log' | 'chat'>('log');
   const [chatInput, setChatInput] = useState('');
   const [customDisplayName, setCustomDisplayName] = useState<string | null>(null);
+  const [isSigningOut, setIsSigningOut] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const [scoreSyncStatus, setScoreSyncStatus] = useState<
     'idle' | 'saving' | 'saved' | 'error'
@@ -288,9 +290,16 @@ export default function App() {
   };
 
   const handleSignOut = async () => {
+    if (isSigningOut) return;
     soundEngine.playClick();
-    await authClient.signOut();
-    refetchSession();
+    setIsSigningOut(true);
+    try {
+      await authClient.signOut();
+      refetchSession();
+      setShowProfileModal(false);
+    } finally {
+      setIsSigningOut(false);
+    }
   };
 
   const handleQuickRestart = () => {
@@ -479,14 +488,19 @@ export default function App() {
                 <button
                   type="button"
                   className="btn btn-danger"
+                  disabled={isSigningOut}
                   onClick={() => {
                     setShowMenu(false);
                     void handleSignOut();
                   }}
                   title="Sign Out"
                 >
-                  <LogOut size={15} />
-                  Sign Out
+                  {isSigningOut ? (
+                    <Loader2 size={15} className="spin" />
+                  ) : (
+                    <LogOut size={15} />
+                  )}
+                  {isSigningOut ? 'Signing out...' : 'Sign Out'}
                 </button>
               </>
             ) : (
@@ -975,6 +989,7 @@ export default function App() {
             customDisplayName || authUser.name || authUser.email?.split('@')[0] || 'Player'
           }
           userEmail={authUser.email}
+          isSigningOut={isSigningOut}
           onAvatarChange={setPrimaryAvatar}
           onNameChange={(newName) => {
             setCustomDisplayName(newName);

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Bot, Check, LogOut, Pencil, User, X } from 'lucide-react';
+import { Bot, Check, Loader2, LogOut, Pencil, User, X } from 'lucide-react';
 import { AVATAR_CHOICES } from '../game/boardData';
 import {
   fetchMyProfile,
@@ -26,6 +26,7 @@ const ACHIEVEMENT_DEFS: {
 interface ProfileModalProps {
   userName: string;
   userEmail?: string | null;
+  isSigningOut?: boolean;
   onAvatarChange: (avatar: string) => void;
   onNameChange: (name: string) => void;
   onClose: () => void;
@@ -35,6 +36,7 @@ interface ProfileModalProps {
 export function ProfileModal({
   userName,
   userEmail,
+  isSigningOut = false,
   onAvatarChange,
   onNameChange,
   onClose,
@@ -275,7 +277,48 @@ export function ProfileModal({
         )}
 
         {loading && (
-          <p style={{ fontWeight: 700, color: '#6b5344' }}>Loading profile...</p>
+          <div aria-label="Loading profile">
+            <div className="stats-grid" style={{ margin: '0 0 10px' }}>
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="stat-box" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
+                  <div className="skeleton" style={{ width: 52, height: 24 }} />
+                  <div className="skeleton" style={{ width: 68, height: 10 }} />
+                </div>
+              ))}
+            </div>
+            <div className="stats-grid" style={{ margin: '0 0 16px' }}>
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="stat-box" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
+                  <div className="skeleton" style={{ width: 44, height: 18 }} />
+                  <div className="skeleton" style={{ width: 72, height: 10 }} />
+                </div>
+              ))}
+            </div>
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(3, 1fr)',
+                gap: 7,
+                marginBottom: 14,
+              }}
+            >
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="skeleton" style={{ height: 42 }} />
+              ))}
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="player-row">
+                  <div className="skeleton skeleton-circle" style={{ width: 38, height: 38, flexShrink: 0 }} />
+                  <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    <div className="skeleton" style={{ width: '50%', height: 13 }} />
+                    <div className="skeleton" style={{ width: '72%', height: 10 }} />
+                  </div>
+                  <div className="skeleton" style={{ width: 42, height: 18 }} />
+                </div>
+              ))}
+            </div>
+          </div>
         )}
         {error && <p style={{ fontWeight: 700, color: '#b91c1c' }}>{error}</p>}
 
@@ -433,13 +476,17 @@ export function ProfileModal({
           <button
             type="button"
             className="btn btn-danger"
+            disabled={isSigningOut}
             onClick={() => {
-              onClose();
               onSignOut();
             }}
           >
-            <LogOut size={15} />
-            Sign Out
+            {isSigningOut ? (
+              <Loader2 size={15} className="spin" />
+            ) : (
+              <LogOut size={15} />
+            )}
+            {isSigningOut ? 'Signing out...' : 'Sign Out'}
           </button>
         </div>
       </div>

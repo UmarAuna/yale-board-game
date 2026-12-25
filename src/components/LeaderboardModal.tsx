@@ -92,7 +92,18 @@ export function LeaderboardModal({ isSignedIn, onClose }: LeaderboardModalProps)
         </div>
 
         {loading && (
-          <p style={{ fontWeight: 700, color: '#6b5344' }}>Loading leaderboard...</p>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }} aria-label="Loading leaderboard">
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className="player-row">
+                <div className="skeleton skeleton-circle" style={{ width: 38, height: 38, flexShrink: 0 }} />
+                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <div className="skeleton" style={{ width: '48%', height: 14 }} />
+                  <div className="skeleton" style={{ width: '70%', height: 10 }} />
+                </div>
+                <div className="skeleton" style={{ width: 58, height: 22 }} />
+              </div>
+            ))}
+          </div>
         )}
         {error && <p style={{ fontWeight: 700, color: '#b91c1c' }}>{error}</p>}
 
