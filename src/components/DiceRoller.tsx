@@ -22,14 +22,15 @@ const PIP_MAP: Record<number, number[]> = {
   6: [0, 2, 3, 5, 6, 8],
 };
 
-// Exact 3D cube rotation that brings each face (1..6) cleanly to the front
+// Exact 3D cube rotation that brings each face (1..6) cleanly to the front.
+// Includes translateZ(-half) so the front face stays at Z=0 and never clips on mobile GPUs.
 const FACE_ROTATION: Record<number, string> = {
-  1: 'rotateX(0deg) rotateY(0deg)',
-  2: 'rotateX(0deg) rotateY(-90deg)',
-  3: 'rotateX(-90deg) rotateY(0deg)',
-  4: 'rotateX(90deg) rotateY(0deg)',
-  5: 'rotateX(0deg) rotateY(90deg)',
-  6: 'rotateX(0deg) rotateY(180deg)',
+  1: 'translateZ(calc(var(--dice-half) * -1)) rotateX(0.01deg) rotateY(0.01deg)',
+  2: 'translateZ(calc(var(--dice-half) * -1)) rotateX(0.01deg) rotateY(-90deg)',
+  3: 'translateZ(calc(var(--dice-half) * -1)) rotateX(-90deg) rotateY(0.01deg)',
+  4: 'translateZ(calc(var(--dice-half) * -1)) rotateX(90deg) rotateY(0.01deg)',
+  5: 'translateZ(calc(var(--dice-half) * -1)) rotateX(0.01deg) rotateY(90deg)',
+  6: 'translateZ(calc(var(--dice-half) * -1)) rotateX(0.01deg) rotateY(180deg)',
 };
 
 function DieFace({ face, className }: { face: number; className: string }) {
