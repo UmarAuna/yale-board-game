@@ -206,7 +206,7 @@ export default function App() {
     const vsBot = opponents.some((p) => p.isBot);
     setScoreSyncStatus('saving');
     void saveMatchResult({
-      playerName: authUser.name || primaryHuman.name,
+      playerName: customDisplayName || primaryHuman.name || authUser.name || 'Player',
       opponentNames: opponents.map((p) => p.name).join(', '),
       vsBot,
       winnerName: winner.name,

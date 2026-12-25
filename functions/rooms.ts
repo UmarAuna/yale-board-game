@@ -933,8 +933,9 @@ export function createRoomsRouter({
             $14, $14, NOW(), NOW()
           )
           ON CONFLICT (user_id) DO UPDATE SET
-            display_name = EXCLUDED.display_name,
+            display_name = COALESCE(user_profiles.display_name, EXCLUDED.display_name),
             email = COALESCE(EXCLUDED.email, user_profiles.email),
+            avatar = COALESCE(user_profiles.avatar, EXCLUDED.avatar),
             total_games = user_profiles.total_games + 1,
             total_wins = user_profiles.total_wins + $5,
             total_losses = user_profiles.total_losses + $6,
@@ -1350,8 +1351,8 @@ export function createRoomsRouter({
                 $13, $13, NOW(), NOW()
               )
               ON CONFLICT (user_id) DO UPDATE SET
-                display_name = EXCLUDED.display_name,
-                avatar = EXCLUDED.avatar,
+                display_name = COALESCE(user_profiles.display_name, EXCLUDED.display_name),
+                avatar = COALESCE(user_profiles.avatar, EXCLUDED.avatar),
                 total_games = user_profiles.total_games + 1,
                 total_wins = user_profiles.total_wins + $4,
                 total_losses = user_profiles.total_losses + $5,
@@ -1438,8 +1439,8 @@ export function createRoomsRouter({
               )
               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW())
               ON CONFLICT (user_id) DO UPDATE SET
-                display_name = EXCLUDED.display_name,
-                avatar = EXCLUDED.avatar,
+                display_name = COALESCE(user_profiles.display_name, EXCLUDED.display_name),
+                avatar = COALESCE(user_profiles.avatar, EXCLUDED.avatar),
                 total_score = EXCLUDED.total_score,
                 best_score = EXCLUDED.best_score,
                 wins = EXCLUDED.wins,

@@ -281,19 +281,20 @@ app.get('/leaderboard', async (c) => {
     const [leaders, recent] = await Promise.all([
       pool.query(`
         SELECT
-          user_id,
-          display_name,
-          avatar,
-          total_score,
-          best_score,
-          wins,
-          games_played,
-          bot_wins,
-          win_rate,
-          total_shortcuts,
-          updated_at
-        FROM leaderboard
-        ORDER BY total_score DESC, wins DESC, games_played DESC
+          lb.user_id,
+          COALESCE(up.display_name, lb.display_name) AS display_name,
+          COALESCE(up.avatar, lb.avatar) AS avatar,
+          lb.total_score,
+          lb.best_score,
+          lb.wins,
+          lb.games_played,
+          lb.bot_wins,
+          lb.win_rate,
+          lb.total_shortcuts,
+          lb.updated_at
+        FROM leaderboard lb
+        LEFT JOIN user_profiles up ON up.user_id = lb.user_id
+        ORDER BY lb.total_score DESC, lb.wins DESC, lb.games_played DESC
         LIMIT 25
       `),
       pool.query(`
@@ -367,10 +368,20 @@ app.post('/me/profile', async (c) => {
 
     const savedProfile = rows[0];
     if (incomingAvatar || forceUpdateName) {
-      await pool.query(
-        'UPDATE leaderboard SET avatar = $1, display_name = $2, updated_at = NOW() WHERE user_id = $3',
-        [savedProfile.avatar, savedProfile.display_name, user.id]
-      );
+      await Promise.all([
+        pool.query(
+          'UPDATE leaderboard SET avatar = $1, display_name = $2, updated_at = NOW() WHERE user_id = $3',
+          [savedProfile.avatar, savedProfile.display_name, user.id]
+        ),
+        pool.query(
+          'UPDATE game_matches SET player_name = $1 WHERE user_id = $2',
+          [savedProfile.display_name, user.id]
+        ),
+        pool.query(
+          'UPDATE room_players SET display_name = $1, avatar = $2 WHERE user_id = $3',
+          [savedProfile.display_name, savedProfile.avatar, user.id]
+        ),
+      ]);
     }
 
     return c.json({ profile: savedProfile });
@@ -498,9 +509,9 @@ app.post('/me/matches', async (c) => {
             $14, $14, NOW(), NOW()
           )
           ON CONFLICT (user_id) DO UPDATE SET
-            display_name = EXCLUDED.display_name,
+            display_name = COALESCE(user_profiles.display_name, EXCLUDED.display_name),
             email = COALESCE(EXCLUDED.email, user_profiles.email),
-            avatar = EXCLUDED.avatar,
+            avatar = COALESCE(user_profiles.avatar, EXCLUDED.avatar),
             total_games = user_profiles.total_games + 1,
             total_wins = user_profiles.total_wins + $5,
             total_losses = user_profiles.total_losses + $6,

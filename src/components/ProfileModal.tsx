@@ -80,6 +80,7 @@ export function ProfileModal({
   const handleSaveName = async () => {
     const cleaned = nameDraft.trim().slice(0, 24);
     if (!cleaned) return;
+    setError(null);
     setSavingName(true);
     try {
       const updated = await syncUserProfile({
@@ -88,9 +89,15 @@ export function ProfileModal({
         avatar: currentAvatar,
         forceUpdateName: true,
       });
-      if (updated) setProfile(updated);
-      onNameChange(cleaned);
+      if (!updated) {
+        setError('Could not save your display name. Please try again.');
+        return;
+      }
+      setProfile(updated);
+      onNameChange(updated.display_name || cleaned);
       setEditingName(false);
+    } catch {
+      setError('Could not save your display name. Please try again.');
     } finally {
       setSavingName(false);
     }
